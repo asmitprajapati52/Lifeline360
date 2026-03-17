@@ -1,14 +1,33 @@
 import React from 'react';
-import { Heart, Sparkles, Zap, Bed, Wind, Activity, MapPin, Phone, Building2, DollarSign, Star, Droplet, AlertCircle } from 'lucide-react';
+import { 
+  Heart, Sparkles, Zap, Bed, Wind, Activity, MapPin, Phone, 
+  Building2, IndianRupee, Star, Droplet, AlertCircle 
+} from 'lucide-react';
 
 export default function PublicDashboard({ 
-  hospitals = [],       // ✅ default value added
-  filters = {},         // ✅ default value added
+  hospitals = [], 
+  filters = {}, 
   setFilters, 
   onLogout, 
   onEmergencyClick 
-}) 
-{
+}) {
+
+  // --- DYNAMIC RATING LOGIC (Does not affect UI colors) ---
+  const calculateDynamicRating = (h) => {
+    const icuPoints = (h.icuBeds / 15) * 2.5;
+    const ventPoints = (h.ventilators / 10) * 2.0;
+    const oxyPoints = (h.oxygen / 100) * 1.5;
+    const resourceBase = icuPoints + ventPoints + oxyPoints;
+
+    let budgetMultiplier = 1.0;
+    if (h.priceRange === 'low') budgetMultiplier = 1.2;
+    else if (h.priceRange === 'medium') budgetMultiplier = 1.0; 
+    else if (h.priceRange === 'high') budgetMultiplier = 0.8;
+
+    const finalRating = resourceBase * budgetMultiplier;
+    return Math.max(1.0, Math.min(finalRating, 5.0)).toFixed(1);
+  };
+
   const filteredHospitals = hospitals.filter(h => {
     if (filters.icuBeds && h.icuBeds === 0) return false;
     if (filters.ventilators && h.ventilators === 0) return false;
@@ -18,7 +37,7 @@ export default function PublicDashboard({
     if (filters.budget === 'medium' && h.priceRange !== 'medium') return false;
     if (filters.budget === 'high' && h.priceRange !== 'high') return false;
     return true;
-  });
+  }).sort((a, b) => parseFloat(calculateDynamicRating(b)) - parseFloat(calculateDynamicRating(a)));
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-purple-50">
@@ -98,7 +117,7 @@ export default function PublicDashboard({
                     </span>
                     <div className="flex items-center gap-1 bg-gradient-to-r from-yellow-400 to-orange-400 px-3 py-1.5 rounded-full shadow-lg">
                       <Star className="w-4 h-4 text-white fill-white" />
-                      <span className="text-xs font-black text-white">{hospital.rating}</span>
+                      <span className="text-xs font-black text-white">{calculateDynamicRating(hospital)}</span>
                     </div>
                   </div>
                   <h3 className="text-2xl font-black text-gray-900 mb-1">{hospital.name}</h3>
@@ -113,9 +132,9 @@ export default function PublicDashboard({
               <div className="bg-gradient-to-br from-green-100 via-emerald-100 to-teal-100 rounded-2xl p-5 mb-5 border-2 border-green-300 shadow-lg">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-black text-gray-700">Average Cost</span>
-                  <DollarSign className="w-6 h-6 text-green-600" />
+                  <IndianRupee className="w-6 h-6 text-green-600" />
                 </div>
-                <p className="text-4xl font-black text-green-600 mb-3">${hospital.avgCost}</p>
+                <p className="text-4xl font-black text-green-600 mb-3">₹{Number(hospital.avgCost).toLocaleString('en-IN')}</p>
                 <span className={`inline-block px-4 py-2 rounded-full text-xs font-black shadow-lg ${hospital.priceRange === 'low' ? 'bg-gradient-to-r from-green-500 to-emerald-500 text-white' : hospital.priceRange === 'medium' ? 'bg-gradient-to-r from-yellow-500 to-orange-500 text-white' : 'bg-gradient-to-r from-red-500 to-pink-500 text-white'}`}>
                   {hospital.priceRange === 'low' ? '💰 Budget' : hospital.priceRange === 'medium' ? '💵 Moderate' : '💎 Premium'}
                 </span>
@@ -147,6 +166,7 @@ export default function PublicDashboard({
                 </div>
               </div>
 
+              {/* RESTORED BLOOD GROUP SECTION WITH ORIGINAL DESIGN */}
               <div className="mb-5">
                 <p className="text-sm font-black text-gray-700 mb-3 flex items-center gap-2">
                   <Droplet className="w-5 h-5 text-red-600" />
@@ -154,7 +174,9 @@ export default function PublicDashboard({
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {hospital.bloodGroups.map(bg => (
-                    <span key={bg} className="px-4 py-2 bg-gradient-to-r from-red-500 to-pink-500 text-white rounded-full text-xs font-black shadow-lg hover:shadow-xl hover:scale-110 transition-all">{bg}</span>
+                    <span key={bg} className="px-4 py-2 bg-gradient-to-r from-red-500 to-pink-500 text-white rounded-full text-xs font-black shadow-lg hover:shadow-xl hover:scale-110 transition-all">
+                      {bg}
+                    </span>
                   ))}
                 </div>
               </div>
