@@ -26,4 +26,10 @@ export default defineConfig([
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
     },
   },
+  {
+    files: ['enrichFirestore.js', 'uploadHospitals.js', 'uploadAmbulances.js'],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
 ])

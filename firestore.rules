@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(role) {
+      return isSignedIn() && userProfile().role == role;
+    }
+
+    // User Profiles
+    match /users/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.role in ['public', 'hospital', 'ambulance'];
+      allow update: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.role == resource.data.role;
+      allow delete: if false;
+    }
+
+    // Hospitals (public read for registration & search, hospital admin write for own hospital,
+    // transactional rating updates allowed for signed-in users via reviews)
+    match /hospitals/{hospitalId} {
+      allow read: if true;
+      allow update: if (hasRole('hospital') && userProfile().hospitalId == hospitalId)
+        || (isSignedIn() && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['ratingSum', 'reviewCount', 'averageRating', 'rating', 'updatedAt']));
+      allow create, delete: if false;
+    }
+
+    // Ambulances (public read for registration dropdown & assignment UI)
+    match /ambulances/{ambulanceId} {
+      allow read: if true;
+      allow update: if (hasRole('ambulance') && userProfile().ambulanceId == ambulanceId)
+        || hasRole('hospital')
+        || hasRole('public'); // allowed only when cancelling an assigned request inside transaction
+      allow create, delete: if false;
+    }
+
+    // Emergency Requests
+    match /emergencies/{requestId} {
+      allow read: if isSignedIn() && (
+        (hasRole('public') && resource.data.userId == request.auth.uid)
+        || (hasRole('hospital') && resource.data.hospitalId == userProfile().hospitalId)
+        || hasRole('ambulance')
+      );
+
+      allow create: if hasRole('public')
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'Pending Hospital Approval';
+
+      allow update: if isSignedIn() && (
+        (hasRole('hospital') && resource.data.hospitalId == userProfile().hospitalId)
+        || (hasRole('ambulance') && resource.data.ambulanceId == userProfile().ambulanceId)
+        || (hasRole('public') && resource.data.userId == request.auth.uid)
+      );
+
+      allow delete: if false;
+    }
+
+    // Reviews (1 per completed request enforced via deterministic ID review_{requestId})
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if hasRole('public')
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && reviewId == 'review_' + request.resource.data.requestId;
+      allow update, delete: if false;
+    }
+
+    // Notifications
+    match /notifications/{notifId} {
+      allow read: if isSignedIn() && (
+        resource.data.recipientUserId == request.auth.uid
+        || (hasRole('hospital') && resource.data.recipientRole == 'hospital' && resource.data.hospitalId == userProfile().hospitalId)
+        || (hasRole('ambulance') && resource.data.recipientRole == 'ambulance')
+      );
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && (
+        resource.data.recipientUserId == request.auth.uid
+        || (hasRole('hospital') && resource.data.hospitalId == userProfile().hospitalId)
+        || (hasRole('ambulance') && resource.data.recipientRole == 'ambulance')
+      );
+      allow delete: if false;
+    }
+  }
+}

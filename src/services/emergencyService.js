@@ -1,5 +1,5 @@
-import { createEmergency } from "./firestoreService";
+import { createEmergencyRequest } from './firestoreService';
 
 export const saveEmergencyRequest = async (data) => {
-  return await createEmergency(data);
+  return await createEmergencyRequest(data);
 };

@@ -25,6 +25,11 @@
   .animation-delay-4000 {
     animation-delay: 4s;
   }
+
+  .lifeline-marker-icon {
+    background: transparent !important;
+    border: none !important;
+  }
 }
 
 @keyframes blob {
